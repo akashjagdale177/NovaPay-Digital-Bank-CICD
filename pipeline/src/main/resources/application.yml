@@ -1,0 +1,21 @@
+﻿server:
+  port: 8080
+
+spring:
+  application:
+    name: novapay-banking-api
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: NovaPay Banking API
+    version: 1.0.0
+    environment: demo
