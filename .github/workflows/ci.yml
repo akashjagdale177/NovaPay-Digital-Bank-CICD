@@ -36,7 +36,7 @@ jobs:
       - name: Generate SpotBugs HTML Report
         working-directory: pipeline
         if: always()
-        run: mvn -B spotbugs:spotbugs
+        run: mvn -B com.github.spotbugs:spotbugs-maven-plugin:4.8.6.6:spotbugs
 
       - name: Upload JaCoCo Coverage Report
         if: always()
@@ -84,3 +84,4 @@ jobs:
         run: |
           docker image inspect novapay-banking-api:${{ github.sha }}
           echo "Docker image build successful."
+
