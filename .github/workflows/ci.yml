@@ -39,7 +39,7 @@ jobs:
         run: mvn -B com.github.spotbugs:spotbugs-maven-plugin:4.8.6.6:spotbugs
 
       - name: Trivy Java Dependency Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           scan-type: fs
           scan-ref: pipeline
@@ -107,7 +107,7 @@ jobs:
           echo "Docker image build successful."
 
       - name: Trivy Docker Image Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: novapay-banking-api:${{ github.sha }}
           scanners: vuln
@@ -125,3 +125,4 @@ jobs:
           path: trivy-image-report.json
           if-no-files-found: warn
           retention-days: 14
+
