@@ -38,6 +38,14 @@ jobs:
         if: always()
         run: mvn -B com.github.spotbugs:spotbugs-maven-plugin:4.8.6.6:spotbugs
 
+      - name: Locate SpotBugs Output Files
+        if: always()
+        run: |
+          echo "Searching for SpotBugs files..."
+          find pipeline/target -type f | grep -i spotbugs || true
+          echo "Listing target directory..."
+          find pipeline/target -maxdepth 3 -type d | sort
+
       - name: Upload JaCoCo Coverage Report
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,4 +92,5 @@ jobs:
         run: |
           docker image inspect novapay-banking-api:${{ github.sha }}
           echo "Docker image build successful."
+
 
