@@ -29,9 +29,14 @@ jobs:
           cache: maven
           cache-dependency-path: pipeline/pom.xml
 
-      - name: Build, Unit Tests and SpotBugs Analysis
+      - name: Build, Unit Tests and SpotBugs Check
         working-directory: pipeline
         run: mvn -B clean verify
+
+      - name: Generate SpotBugs HTML Report
+        working-directory: pipeline
+        if: always()
+        run: mvn -B spotbugs:spotbugs
 
       - name: Upload JaCoCo Coverage Report
         if: always()
