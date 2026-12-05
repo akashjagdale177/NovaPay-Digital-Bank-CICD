@@ -60,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: novapay-spotbugs-report
-          path: pipeline/target/spotbugs/spotbugs.html
+          path: pipeline/target/spotbugsXml.xml
           if-no-files-found: warn
           retention-days: 14
 
@@ -92,5 +92,6 @@ jobs:
         run: |
           docker image inspect novapay-banking-api:${{ github.sha }}
           echo "Docker image build successful."
+
 
 
