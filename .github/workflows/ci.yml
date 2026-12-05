@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build and Unit Tests
+    name: Build, Unit Tests and Static Analysis
     runs-on: ubuntu-latest
 
     steps:
@@ -29,7 +29,7 @@ jobs:
           cache: maven
           cache-dependency-path: pipeline/pom.xml
 
-      - name: Build and Run Unit Tests
+      - name: Build, Unit Tests and SpotBugs Analysis
         working-directory: pipeline
         run: mvn -B clean verify
 
@@ -39,6 +39,15 @@ jobs:
         with:
           name: novapay-jacoco-report
           path: pipeline/target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload SpotBugs Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: novapay-spotbugs-report
+          path: pipeline/target/spotbugs/spotbugs.html
           if-no-files-found: warn
           retention-days: 14
 
