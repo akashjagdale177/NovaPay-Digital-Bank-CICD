@@ -157,6 +157,8 @@ jobs:
   docker-build:
     name: Docker Build and Registry Push
     runs-on: ubuntu-latest
+    outputs:
+      app-version: ${{ steps.app-version.outputs.version }}
     needs:
       - build-test
       - integration-test
@@ -164,6 +166,14 @@ jobs:
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
+
+      - name: Read Maven Application Version
+        id: app-version
+        shell: bash
+        run: |
+          VERSION=$(python3 -c 'import xml.etree.ElementTree as ET; root=ET.parse("pipeline/pom.xml").getroot(); ns={"m":"http://maven.apache.org/POM/4.0.0"}; print(root.find("m:version", ns).text.strip())')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Application version: $VERSION"
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -303,6 +313,7 @@ jobs:
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
           IMAGE_TAG: ${{ github.sha }}
+          APP_VERSION: ${{ needs.docker-build.outputs.app-version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -314,13 +325,20 @@ jobs:
 
           echo "Preparing deployment for image tag: $IMAGE_TAG"
 
-          jq -n --arg tag "$IMAGE_TAG" '{
+
+          if [[ -z "$APP_VERSION" ]]; then
+            echo "APP_VERSION is missing from docker-build output."
+            exit 1
+          fi
+
+          jq -n --arg tag "$IMAGE_TAG" --arg app_version "$APP_VERSION" '{
             commands: [
               "set -eu",
               "REGION=ap-southeast-2",
               "ACCOUNT_ID=753833839373",
               "REGISTRY=753833839373.dkr.ecr.ap-southeast-2.amazonaws.com",
               "IMAGE_TAG=\($tag)",
+              "APP_VERSION=\($app_version)",
               "aws ecr get-login-password --region \"$REGION\" | docker login --username AWS --password-stdin \"$REGISTRY\"",
               "docker pull \"$REGISTRY/novapay-banking-api:$IMAGE_TAG\"",
               "docker network inspect novapay-bluegreen >/dev/null",
@@ -328,10 +346,10 @@ jobs:
               "docker run -d --name \"$GREEN_NAME\" --restart unless-stopped --network novapay-bluegreen --memory 512m -e JAVA_TOOL_OPTIONS=\"-Xms64m -Xmx256m\" \"$REGISTRY/novapay-banking-api:$IMAGE_TAG\"",
               "GREEN_HEALTH=",
               "for i in $(seq 1 30); do GREEN_HEALTH=$(docker exec novapay-nginx wget -qO- \"http://$GREEN_NAME:8080/actuator/health\" 2>/dev/null || true); if echo \"$GREEN_HEALTH\" | grep -q UP; then break; fi; sleep 5; done",
-              "if ! echo \"$GREEN_HEALTH\" | grep -q UP; then docker logs --tail 100 \"$GREEN_NAME\"; echo \"Green health check failed; Blue remains active\"; exit 1; fi",
+              "if ! echo \"$GREEN_HEALTH\" | grep -q UP; then docker logs --tail 100 \"$GREEN_NAME\"; echo \"Green health check failed; previous active upstream remains unchanged\"; exit 1; fi",
               "GREEN_VERSION=$(docker exec novapay-nginx wget -qO- \"http://$GREEN_NAME:8080/api/v1/version\")",
               "echo \"Green version: $GREEN_VERSION\"",
-              "if ! echo \"$GREEN_VERSION\" | grep -q \"1.0.1\"; then echo \"Unexpected Green application version; Blue remains active\"; exit 1; fi",
+              "if ! echo \"$GREEN_VERSION\" | grep -Fq \"$APP_VERSION\"; then echo \"Unexpected Green application version; previous active upstream remains unchanged\"; exit 1; fi",
               "NGINX_CONF=/opt/novapay/nginx/conf.d/default.conf",
               "cp \"$NGINX_CONF\" \"${NGINX_CONF}.rollback\"",
               "sed \"s|proxy_pass http://[^;]*;|proxy_pass http://${GREEN_NAME}:8080;|\" \"$NGINX_CONF\" > /tmp/novapay-nginx-green.conf",
@@ -339,12 +357,13 @@ jobs:
               "if ! docker exec novapay-nginx nginx -t; then cat \"${NGINX_CONF}.rollback\" > \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
               "if ! docker exec novapay-nginx nginx -s reload; then cat \"${NGINX_CONF}.rollback\" > \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
               "ACTIVE_VERSION=",
-              "for i in $(seq 1 10); do ACTIVE_VERSION=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/api/v1/version 2>/dev/null || true); if echo \"$ACTIVE_VERSION\" | grep -q \"1.0.1\"; then break; fi; sleep 2; done",
-              "if ! echo \"$ACTIVE_VERSION\" | grep -q \"1.0.1\"; then echo \"Traffic verification failed; rolling back to Blue\"; cat \"${NGINX_CONF}.rollback\" > \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
-              "ACTIVE_HEALTH=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/actuator/health)",
+              "for i in $(seq 1 10); do ACTIVE_VERSION=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/api/v1/version 2>/dev/null || true); if echo \"$ACTIVE_VERSION\" | grep -Fq \"$APP_VERSION\"; then break; fi; sleep 2; done",
+              "if ! echo \"$ACTIVE_VERSION\" | grep -Fq \"$APP_VERSION\"; then echo \"Traffic verification failed; rolling back to previous active upstream\"; cat \"${NGINX_CONF}.rollback\" > \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
+              "ACTIVE_HEALTH=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/actuator/health 2>/dev/null || true)",
+              "if ! echo \"$ACTIVE_HEALTH\" | grep -q UP; then echo \"Active health check failed; rolling back to previous upstream\"; cat \"${NGINX_CONF}.rollback\" > \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
               "echo \"Active application version: $ACTIVE_VERSION\"",
               "echo \"Active application health: $ACTIVE_HEALTH\"",
-              "echo \"Blue-Green deployment completed; old Blue container retained for rollback\""
+              "echo \"Blue-Green deployment completed; previous application container retained for rollback\""
             ]
           }' > ssm-commands.json
 

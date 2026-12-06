@@ -20,6 +20,6 @@ management:
 info:
   app:
     name: NovaPay Banking API
-    version: 1.0.1
+    version: "@project.version@"
     release: Blue-Green Deployment Demo
     environment: demo
