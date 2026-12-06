@@ -40,7 +40,7 @@ class BankingIntegrationTest {
         mockMvc.perform(get("/api/v1/version"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.application").value("NovaPay Banking API"))
-                .andExpect(jsonPath("$.version").value("1.0.1"));
+                .andExpect(jsonPath("$.version").value("1.0.2"));
     }
 
     @Test

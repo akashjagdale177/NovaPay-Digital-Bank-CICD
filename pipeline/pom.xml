@@ -8,7 +8,7 @@
 
     <groupId>com.novapay</groupId>
     <artifactId>novapay-banking-api</artifactId>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <name>NovaPay Banking API</name>
     <description>Demo banking API for CI/CD assessment</description>
 
