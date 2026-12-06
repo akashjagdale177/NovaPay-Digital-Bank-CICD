@@ -296,25 +296,25 @@ jobs:
               "aws ecr get-login-password --region \"$REGION\" | docker login --username AWS --password-stdin \"$REGISTRY\"",
               "docker pull \"$REGISTRY/novapay-banking-api:$IMAGE_TAG\"",
               "docker network inspect novapay-bluegreen >/dev/null",
-              "GREEN_NAME=\"novapay-green-$(printf '%.12s' \"$IMAGE_TAG\")-$(date +%s)\"",
-              "docker run -d --name \"$GREEN_NAME\" --restart unless-stopped --network novapay-bluegreen --memory 512m -e JAVA_TOOL_OPTIONS='-Xms64m -Xmx256m' \"$REGISTRY/novapay-banking-api:$IMAGE_TAG\"",
-              "GREEN_HEALTH=''",
+              "GREEN_NAME=\"novapay-green-$(printf \"%s\" \"$IMAGE_TAG\" | cut -c1-12)-$(date +%s)\"",
+              "docker run -d --name \"$GREEN_NAME\" --restart unless-stopped --network novapay-bluegreen --memory 512m -e JAVA_TOOL_OPTIONS=\"-Xms64m -Xmx256m\" \"$REGISTRY/novapay-banking-api:$IMAGE_TAG\"",
+              "GREEN_HEALTH=",
               "for i in $(seq 1 30); do GREEN_HEALTH=$(docker exec novapay-nginx wget -qO- \"http://$GREEN_NAME:8080/actuator/health\" 2>/dev/null || true); if echo \"$GREEN_HEALTH\" | grep -q UP; then break; fi; sleep 5; done",
-              "if ! echo \"$GREEN_HEALTH\" | grep -q UP; then docker logs --tail 100 \"$GREEN_NAME\"; echo 'Green health check failed; Blue remains active'; exit 1; fi",
+              "if ! echo \"$GREEN_HEALTH\" | grep -q UP; then docker logs --tail 100 \"$GREEN_NAME\"; echo \"Green health check failed; Blue remains active\"; exit 1; fi",
               "GREEN_VERSION=$(docker exec novapay-nginx wget -qO- \"http://$GREEN_NAME:8080/api/v1/version\")",
               "echo \"Green version: $GREEN_VERSION\"",
-              "if ! echo \"$GREEN_VERSION\" | grep -q '1.0.1'; then echo 'Unexpected Green application version; Blue remains active'; exit 1; fi",
+              "if ! echo \"$GREEN_VERSION\" | grep -q \"1.0.1\"; then echo \"Unexpected Green application version; Blue remains active\"; exit 1; fi",
               "NGINX_CONF=/opt/novapay/nginx/conf.d/default.conf",
               "cp \"$NGINX_CONF\" \"${NGINX_CONF}.rollback\"",
               "sed -i \"s|proxy_pass http://[^;]*;|proxy_pass http://${GREEN_NAME}:8080;|\" \"$NGINX_CONF\"",
               "if ! docker exec novapay-nginx nginx -t; then cp \"${NGINX_CONF}.rollback\" \"$NGINX_CONF\"; exit 1; fi",
               "docker exec novapay-nginx nginx -s reload",
               "ACTIVE_VERSION=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/api/v1/version 2>/dev/null || true)",
-              "if ! echo \"$ACTIVE_VERSION\" | grep -q '1.0.1'; then echo 'Traffic verification failed; rolling back to Blue'; cp \"${NGINX_CONF}.rollback\" \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
+              "if ! echo \"$ACTIVE_VERSION\" | grep -q \"1.0.1\"; then echo \"Traffic verification failed; rolling back to Blue\"; cp \"${NGINX_CONF}.rollback\" \"$NGINX_CONF\"; docker exec novapay-nginx nginx -t; docker exec novapay-nginx nginx -s reload; exit 1; fi",
               "ACTIVE_HEALTH=$(docker exec novapay-nginx wget -qO- http://127.0.0.1/actuator/health)",
               "echo \"Active application version: $ACTIVE_VERSION\"",
               "echo \"Active application health: $ACTIVE_HEALTH\"",
-              "echo 'Blue-Green deployment completed; old Blue container retained for rollback'"
+              "echo \"Blue-Green deployment completed; old Blue container retained for rollback\""
             ]
           }' > ssm-commands.json
 
