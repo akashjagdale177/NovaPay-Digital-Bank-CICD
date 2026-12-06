@@ -13,9 +13,13 @@ management:
   endpoint:
     health:
       show-details: never
+  info:
+    env:
+      enabled: true
 
 info:
   app:
     name: NovaPay Banking API
-    version: 1.0.0
+    version: 1.0.1
+    release: Blue-Green Deployment Demo
     environment: demo
